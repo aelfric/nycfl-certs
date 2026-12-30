@@ -11,6 +11,20 @@ import java.util.List;
 import java.util.Map;
 
 public class DebatePFResultParser implements ResultParser {
+    private final boolean variableTeamSize;
+
+    public DebatePFResultParser() {
+        this(false);
+    }
+
+    private DebatePFResultParser(boolean variableTeamSize) {
+        this.variableTeamSize = variableTeamSize;
+    }
+
+    public static DebatePFResultParser variableTeam() {
+        return new DebatePFResultParser(true);
+    }
+
     @Override
     public List<Result> parseResultsCSV(Map<String, School> schoolsMap,
                                         EliminationRound eliminationRound,
@@ -34,16 +48,16 @@ public class DebatePFResultParser implements ResultParser {
             } catch (IllegalArgumentException _){
                 result.numWins = 0;
             }
-            if (headerNames.contains("Name 2")) {
-                result.name =
-                    csvRecord.get("Name 1") + " & " + csvRecord.get("Name 2");
+            if (variableTeamSize) {
+                List<String> names = teamNames(csvRecord);
+                result.name = String.join(" & ", names);
+                result.count = names.size();
             } else {
-                result.name = getOrAlternateColumn(
-                    csvRecord,
-                    "Name 1",
-                    "Name");
+                result.name = headerNames.contains("Name 2")
+                    ? csvRecord.get("Name 1") + " & " + csvRecord.get("Name 2")
+                    : getOrAlternateColumn(csvRecord, "Name 1", "Name");
+                result.count = 2;
             }
-            result.count = 2;
             result.place = Integer.parseInt(getOrAlternateColumn(
                 csvRecord,
                 "Place",
@@ -51,5 +65,16 @@ public class DebatePFResultParser implements ResultParser {
             results.add(result);
         }
         return results;
+    }
+
+    private List<String> teamNames(CSVRecord record) {
+        List<String> names = new ArrayList<>();
+        for (int i = 1; record.isSet("Name " + i); i++) {
+            String name = record.get("Name " + i).strip();
+            if (!name.isEmpty()) {
+                names.add(name);
+            }
+        }
+        return names.isEmpty() ? List.of(record.get("Name")) : names;
     }
 }
